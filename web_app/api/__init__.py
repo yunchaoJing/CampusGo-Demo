@@ -1,0 +1,1 @@
+"""CampusGo HTTP route adapters."""

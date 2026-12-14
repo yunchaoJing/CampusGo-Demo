@@ -1,0 +1,1 @@
+"""CampusGo Web MVP package."""

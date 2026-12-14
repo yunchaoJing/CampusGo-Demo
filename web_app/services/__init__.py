@@ -1,0 +1,1 @@
+"""CampusGo business tool adapters."""

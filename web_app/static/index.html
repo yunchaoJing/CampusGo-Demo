@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CampusGo · 校园出行</title>
+  <link rel="stylesheet" href="/static/style.css?v=3.1-options">
+  <link rel="icon" href="data:,">
+  <script type="module" src="/static/app.js?v=3.1-options"></script>
+  <link rel="stylesheet" href="/static/planner-v4.css">
+  <script type="module" src="/static/planner-v4.mjs"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="shell bar">
+      <a class="brand" href="/"><span aria-hidden="true">CG</span> CampusGo</a>
+      <nav aria-label="页面导航">
+        <a id="v4AssistantNav" href="/?view=v4#plannerV4">V4 出行助手</a><a id="v4SavedNav" href="/?view=v4#v4Saved">我的计划</a>
+        <a href="/?view=legacy#workspace">V3.1 自主探索</a>
+      </nav>
+      <div class="account"><span id="accountName" aria-live="polite">游客</span><button id="login" class="outline">登录 / 注册</button><button id="logout" class="outline" hidden>退出</button></div>
+    </div>
+  </header>
+  <main class="shell">
+    <div data-legacy-workspace hidden>
+    <nav class="legacy-nav" aria-label="V3.1 导航"><a href="#workspace">出行查询</a><a href="#agent">出行助手</a><a href="#routes">路线规划</a><a href="#saved">我的计划</a></nav>
+    <section class="hero" id="workspace">
+      <p class="campus">深圳大学 · 校园出行</p>
+      <h1>今天想去哪里？</h1>
+      <form id="searchForm" class="query">
+        <label>目的地<input id="keyword" required maxlength="100" placeholder="例如：深圳大学粤海校区"></label>
+        <label>城市<input id="city" value="深圳" required maxlength="40"></label>
+        <button type="submit" id="search">搜索地点</button>
+        <button type="button" id="voice" class="outline">语音输入</button>
+      </form>
+      <p id="voiceStatus" role="status"></p>
+      <div id="destination" class="destination" hidden>
+        <div><span class="selected-label">已选目的地</span><strong id="destinationName"></strong><span id="destinationAddress"></span></div>
+        <button id="changeDestination" type="button" class="outline">更换目的地</button>
+      </div>
+    </section>
+    <div class="workspace">
+      <section id="agent" class="panel" aria-labelledby="agentTitle">
+        <h2 id="agentTitle">出行助手</h2>
+        <p id="agentAvailability" class="muted" role="status"></p>
+        <div id="agentLog" class="agent-log" role="log" aria-label="出行对话"></div>
+        <p id="agentConfirmed" class="muted" role="status"></p>
+        <form id="agentForm" class="agent-form">
+          <label>出行需求<textarea id="agentMessage" rows="2" required maxlength="2000"
+            placeholder="例如：明天下午从深大出发去梧桐山，路上想找间咖啡店"></textarea></label>
+          <button id="agentSend" type="submit">发送</button>
+        </form>
+        <button id="agentContinue" class="outline" type="button" hidden>用已确认地点继续</button>
+        <p id="agentStatus" role="status"></p>
+      </section>
+      <section id="placeResults" class="panel" aria-label="地点搜索结果" hidden>
+        <p id="placeStatus" class="muted" role="status"></p>
+        <div id="candidates" class="candidates"></div>
+      </section>
+      <section class="panel" aria-labelledby="forecastTitle">
+        <h2 id="forecastTitle">出行日期与天气</h2>
+        <p id="confirmed" class="muted" role="status">请先确认一个目的地。</p>
+        <form id="weatherForm" class="controls">
+          <label>出行日期<input id="date" type="date" required></label>
+          <label>开始<select id="start"></select></label>
+          <label>结束<select id="end"></select></label>
+          <button id="weather" disabled>查询各站天气</button>
+        </form>
+        <p id="weatherStatus" role="status"></p>
+      </section>
+      <template id="stationNearbyTemplate">
+      <details id="nearbyPanel" class="station-nearby" hidden>
+        <summary>探索周边</summary>
+        <p id="nearbyCenter" class="muted"></p>
+        <div id="nearbyForm" class="nearby-form">
+          <label>关键词<input id="nearbyKeyword" maxlength="100" placeholder="例如：咖啡店、便利店"></label>
+          <label>分类
+            <select id="nearbyCategory">
+              <option value="">不限分类</option>
+              <option value="dining">餐饮</option>
+              <option value="park">公园</option>
+              <option value="attraction">景点</option>
+              <option value="mall">商场</option>
+            </select>
+          </label>
+          <label>搜索范围
+            <select id="nearbyRadius">
+              <option value="500">500 米</option>
+              <option value="1000">1 公里</option>
+              <option value="2000" selected>2 公里</option>
+              <option value="5000">5 公里</option>
+            </select>
+          </label>
+          <button type="button" id="nearbySearch">搜索周边</button>
+        </div>
+        <div class="nearby-shortcuts" aria-label="快捷关键词">
+          <button type="button" class="outline" data-nearby-keyword="咖啡店">咖啡店</button>
+          <button type="button" class="outline" data-nearby-keyword="餐饮">餐饮</button>
+          <button type="button" class="outline" data-nearby-keyword="公园">公园</button>
+          <button type="button" class="outline" data-nearby-keyword="景点">景点</button>
+          <button type="button" class="outline" data-nearby-keyword="便利店">便利店</button>
+        </div>
+        <p id="nearbyStatus" class="muted" role="status"></p>
+        <ul id="nearbyResults" class="plans"></ul>
+      </details>
+      </template>
+      <div class="planner-layout">
+      <section id="routes" class="panel" aria-labelledby="routesTitle">
+        <h2 id="routesTitle">路线规划</h2>
+        <p class="muted" id="routeDateLabel"></p>
+        <p class="muted">确认站点后，可手动查询路线，也可在出行助手获取候选方案。</p>
+        <form id="routeForm">
+          <fieldset id="routeFields" class="route-fields">
+            <div id="routeStops"></div>
+            <div class="route-actions">
+              <button id="addRouteStop" class="outline" type="button">添加途经点</button>
+              <button id="findRoutes" type="submit">查询路线</button>
+              <button id="previewRoutes" class="outline" type="button">预览行程草案</button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="routeStatus" role="status"></p>
+        <div id="routeResults"></div>
+        <template id="routeStopTemplate">
+          <div class="route-stop">
+            <h3 data-stop-label></h3>
+            <div class="route-stop-controls">
+              <label data-stop-picker>地点名称<input data-keyword maxlength="100" placeholder="输入地点名称"></label>
+              <button data-search class="outline" type="button">找地点</button>
+              <label data-mode-label>前往下一站
+                <select data-mode><option value="walking">步行</option><option value="transit">公共交通</option><option value="cycling">骑行</option><option value="subway">地铁（待接入）</option></select>
+              </label>
+              <button data-remove class="outline" type="button">移除</button>
+            </div>
+            <p data-stop-status class="muted" role="status"></p>
+            <a data-choose-destination class="plan-link" href="#workspace" hidden>选择目的地</a>
+            <div data-options class="candidates"></div>
+            <div data-stop-weather class="station-forecast" hidden></div>
+          </div>
+        </template>
+      </section>
+      <section class="panel trip-map" aria-labelledby="tripMapTitle">
+        <h2 id="tripMapTitle">全局行程地图</h2>
+        <p id="tripMapStatus" class="muted" role="status"></p>
+        <div id="amapView" class="trip-map-surface" hidden></div>
+        <canvas id="tripMapCanvas" class="trip-map-surface" width="640" height="400" aria-hidden="true"></canvas>
+        <ol id="tripMapStops" class="trip-map-stops" aria-label="地图站点顺序"></ol>
+        <ul class="route-map-legend" aria-label="路线颜色">
+          <li class="walk">步行</li><li class="bus">公交</li><li class="metro">地铁</li>
+        </ul>
+      </section>
+      </div>
+      <section id="routePreview" class="panel" aria-labelledby="routePreviewTitle" hidden>
+        <h2 id="routePreviewTitle" tabindex="-1">完整行程预览</h2>
+        <p id="routePreviewNote" class="muted"></p>
+        <div id="routePreviewResults"></div>
+        <div class="confirm-footer">
+          <p id="confirmStatus" role="status"></p>
+          <button id="confirmRoutes" type="button">确认并保存行程</button>
+        </div>
+      </section>
+      <p id="routeSavedFeedback" tabindex="-1" role="status"></p>
+    </div>
+    </div>
+    <section id="plannerV4" class="panel planner-v4" aria-labelledby="plannerV4Title" hidden>
+      <div id="v4HeroDestination" class="v4-destination" hidden>
+        <div><span class="selected-label">主要目的地</span><strong></strong></div>
+      </div>
+      <div class="v4-heading">
+        <div>
+          <h1 id="plannerV4Title">出行助手</h1>
+        </div>
+        <span class="v4-demo-label" data-v4-source>Agent 行程示例 · Mock</span>
+      </div>
+      <details class="v4-mode"><summary>切换数据来源</summary><label>数据来源
+        <select data-v4-source-mode>
+          <option value="mock">本地演示</option>
+          <option value="real">真实 GLM Agent</option>
+        </select>
+      </label></details>
+      <div data-v4-real hidden>
+        <ol class="v4-chat" data-v4-chat role="log" aria-label="行程对话" hidden></ol>
+        <form class="v4-agent-form" data-v4-conversation>
+          <label>出行需求<textarea name="message" maxlength="2000" rows="3"
+            placeholder="例如：周六早上从深大出发，去梧桐山徒步，午饭后回学校。" required></textarea></label>
+          <button type="submit">让 Agent 规划</button>
+        </form>
+        <p class="muted" data-v4-agent-message></p>
+      </div>
+      <h2 class="v4-section-title">行程时间线</h2>
+      <p class="muted" data-v4-summary></p>
+      <div class="v4-toolbar">
+        <div>
+          <strong data-v4-total></strong>
+          <p class="muted">站点时间为系统估算。可先按相对时间规划。</p>
+        </div>
+        <details data-v4-schedule hidden>
+          <summary>调整日期与出发时间</summary>
+          <label data-v4-date-label hidden>出行日期<input type="date" data-v4-date></label>
+          <label>出发时间（可选）<input type="time" data-v4-start></label>
+        </details>
+        <div class="v4-departure-choice">
+          <p data-v4-departure-hint hidden></p>
+          <button type="button" class="outline" data-v4-adopt-departure hidden>采用推荐时间</button>
+        </div>
+        <button type="button" data-v4-adopt-all>采用全部推荐方案</button>
+      </div>
+      <div class="v4-layout">
+        <div>
+          <ol class="v4-timeline" data-v4-timeline aria-label="行程站点顺序"></ol>
+          <div class="v4-actions">
+            <button type="button" class="outline" data-v4-add>添加途经点</button>
+            <button type="button" class="outline" data-v4-resume hidden>按最新行程重试</button>
+          </div>
+        </div>
+        <aside class="v4-map" data-v4-map tabindex="-1" aria-labelledby="v4MapTitle">
+          <h3 id="v4MapTitle">行程地图</h3>
+          <p class="muted" data-v4-map-status></p>
+          <canvas width="480" height="204" role="img" aria-label="行程站点和已选路线轨迹"></canvas>
+          <ul class="route-map-legend" aria-label="路线颜色">
+            <li class="walk">步行</li><li class="bus">公交</li><li class="metro">地铁</li>
+            <li class="v4-bike">骑行</li>
+          </ul>
+          <small class="muted">站点编号对应时间线。地图按坐标显示站点与已选轨迹。</small>
+        </aside>
+      </div>
+      <p data-v4-status role="status"></p>
+      <section class="v4-section" data-v4-weather-section hidden>
+        <h2>逐站天气</h2>
+        <p class="muted">按到访及停留范围查询逐小时预报，展开站点详情可核对。</p>
+        <button type="button" class="outline" data-v4-weather>查询沿途天气</button>
+      </section>
+      <section class="v4-section" data-v4-advice hidden aria-labelledby="v4AdviceTitle">
+        <h2 id="v4AdviceTitle">CampusGo 综合出行建议</h2>
+        <p class="muted" data-v4-advice-status role="status"></p>
+        <div data-v4-advice-content></div>
+        <button type="button" class="outline" data-v4-advice-request>生成综合建议</button>
+      </section>
+      <details class="v4-section" data-v4-skills-panel hidden>
+        <summary>智能体能力与数据来源</summary>
+        <dl class="v4-skills" data-v4-skills></dl>
+      </details>
+      <div class="v4-section" id="v4Saved" data-v4-saving hidden>
+        <h2>我的计划</h2>
+        <p class="v4-plan-state" data-v4-plan-state>待确认</p>
+        <div class="v4-actions">
+          <button type="button" data-v4-preview>生成行程预览</button>
+        </div>
+        <p class="muted" data-v4-draft-hint></p>
+<div data-v4-preview-panel>
+          <section data-v4-preview-card hidden aria-label="行程预览">
+            <h3 data-v4-snapshot-title tabindex="-1"></h3>
+            <ol data-v4-snapshot-stops></ol>
+            <section data-v4-snapshot-advice hidden aria-label="预览中的综合出行建议">
+              <h4>综合出行建议</h4>
+              <div data-v4-snapshot-advice-content></div>
+            </section>
+            <div data-v4-snapshot-weather></div>
+            <canvas width="480" height="204" role="img" aria-label="行程路线轨迹"></canvas>
+          </section>
+          <div class="v4-actions" data-v4-preview-actions hidden>
+            <button type="button" data-v4-confirm>确认并保存</button>
+          </div>
+          <p class="muted" data-v4-save-feedback role="status"></p>
+        </div>
+        <h3>已保存的行程与历史</h3>
+        <p class="muted" data-v4-saved-status role="status"></p>
+        <ul class="v4-saved-list" data-v4-saved-list></ul>
+        <button type="button" class="outline" data-v4-more-saved hidden>加载更多行程</button>
+        <section data-v4-snapshot hidden aria-label="行程快照">
+          <h3 data-v4-snapshot-title></h3>
+          <ol data-v4-snapshot-stops></ol>
+          <section data-v4-snapshot-advice hidden aria-label="此版本的综合出行建议">
+            <h4>此版本的综合出行建议</h4>
+            <div data-v4-snapshot-advice-content></div>
+          </section>
+          <div data-v4-snapshot-weather></div>
+          <canvas width="480" height="204" role="img" aria-label="已保存的路线轨迹"></canvas>
+          <div class="v4-actions">
+            <button type="button" data-v4-confirm-restore hidden>确认恢复此版本</button>
+            <a href="/?view=legacy#saved" data-v4-legacy-history hidden>在 V3.1 中查看旧版历史</a>
+            <label data-v4-history hidden>历史版本<select data-v4-revision></select></label>
+            <button type="button" class="outline" data-v4-restore hidden>预览恢复此版本</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="saved" class="panel saved" hidden>
+      <h2>我的计划</h2>
+      <p id="plansStatus" class="muted" role="status">登录后可以查看和保存出行计划。</p>
+      <p id="plansFeedback" role="status" tabindex="-1"></p>
+      <div id="plansEmpty" hidden>
+        <p>还没有保存出行计划</p>
+        <a class="plan-link" href="#workspace">去规划一次出行吧。</a>
+      </div>
+      <ul id="plans" class="plans"></ul>
+      <div id="savedTrips" class="saved-trips" hidden>
+        <h3>多地点行程</h3>
+        <p id="savedTripsStatus" class="muted" role="status"></p>
+        <div id="savedTripList"></div>
+        <button id="moreTrips" class="outline" type="button" hidden>加载更多行程</button>
+      </div>
+    </section>
+    <footer>地点来源为高德地图，天气来源为 Open-Meteo。<div id="capabilitiesStatus" role="status"></div></footer>
+  </main>
+  <dialog id="auth" aria-labelledby="authTitle">
+    <form id="authForm">
+      <div class="dialogTitle"><h2 id="authTitle">登录 CampusGo</h2><button type="button" id="closeAuth" class="outline">关闭</button></div>
+      <label>用户名<input id="username" name="username" required minlength="3" maxlength="40" autocomplete="username"></label>
+      <label>密码<input id="password" name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+      <p class="muted">用户名 3～40 个字符，密码 8～128 个字符。</p>
+      <p id="authMsg" role="status" aria-live="polite"></p>
+      <div class="authActions"><button id="authSubmit">登录</button><button id="authSwitch" type="button" class="outline">创建账号</button></div>
+    </form>
+  </dialog>
+  <dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteDescription">
+    <form id="deleteForm">
+      <h2 id="deleteTitle">删除出行计划</h2>
+      <p id="deleteDescription">确定删除这条出行计划吗？删除后无法恢复。</p>
+      <p id="deleteDestination" class="muted"></p>
+      <p id="deleteError" role="alert"></p>
+      <div class="authActions">
+        <button type="button" id="cancelDelete" class="outline" autofocus>取消</button>
+        <button id="confirmDelete" class="danger">确认删除</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
